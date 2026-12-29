@@ -114,7 +114,7 @@ summary{cursor:pointer;padding:6px 0;color:#d9437f;font-weight:700}
   <canvas id="cv"></canvas>
   <div id="big"></div>
   <div id="say"></div>
-  <div id="menu" hidden><button id="mus">🎵 เพลง</button><button id="next">⏭ เปลี่ยนเพลง</button><button id="voice">🗣️ เสียงพากย์</button><button id="snd">🔊 เสียงเอฟเฟกต์</button><button id="full">⛶ เต็มจอ</button></div>
+  <div id="menu" hidden><button id="mus">🎵 เพลง</button><button id="next">⏭ เปลี่ยนเพลง</button><button id="snd">🔊 เสียงเอฟเฟกต์</button><button id="full">⛶ เต็มจอ</button></div>
   <div id="bar"><button id="gear" title="ตั้งค่า">⚙️</button><button id="quit" title="ออก">✕</button></div>
   <div id="res"><div class="card" id="rcard">
     <div id="rtitle"></div><div id="drum">🥁</div>
@@ -325,7 +325,7 @@ function assign(ns){
  const used=ANIMALS.map(()=>0);
  return keysOf(ns).map(k=>{let a=pickA[k];const free=freeAnimals(used);if(!free.includes(a))a=pickA[k]=pick(free);used[a]++;return a});
 }
-function save(){const v={topic:$('topic').value,names:$('names').value,pick:pickA,voice:typeof voiceOn==='undefined'?saved.voice:voiceOn};OPTS.forEach(i=>v[i]=$(i).value);store.set(v)}
+function save(){const v={topic:$('topic').value,names:$('names').value,pick:pickA};OPTS.forEach(i=>v[i]=$(i).value);store.set(v)}
 const accOf=i=>i%7;
 function portrait(cv,ai,color,acc){const g=cv.getContext('2d'),s=cv.width;g.clearRect(0,0,s,s);drawRacer(g,{ani:ai,act:'run',color,acc},s*.46,s*.62,s*.72,0,0)}
 function render(){
@@ -374,7 +374,7 @@ function music(){
  if(!ac||!musicOn||!S||!S.running){beatAt=0;return}
  const now=ac.currentTime;if(beatAt<now-.1)beatAt=now+.05;
  const sg=SONGS[songKey],fast=S.time/S.D>.75,len=S.slow?sg.t*1.8:fast?sg.t*.85:sg.t,hz=n=>261.63*2**((n+S.key)/12);
- const vol=window.speechSynthesis?.speaking?.45:1; // เบาเพลงตอนพากย์
+ const vol=1;
  while(beatAt<now+.15){
   const i=step%32,m=sg.m[i],root=sg.b[Math.floor(i/8)],v=(sg.w==='triangle'?.06:sg.w==='sawtooth'?.022:.027)*vol;
   // รอบที่สองเล่นสูงขึ้นหนึ่งช่วงเสียง ให้ไม่ซ้ำจำเจ
@@ -389,14 +389,6 @@ function music(){
  }
 }
 function chooseSong(){const v=$('song').value;songKey=SONGS[v]?v:pick(Object.keys(SONGS).filter(k=>k!==lastSong));lastSong=songKey;step=0}
-
-/* ---------- เสียงพากย์ (ใช้เสียงไทยของเครื่อง ถ้ามี) ---------- */
-let voiceOn=saved.voice!==false;
-const thVoice=()=>window.speechSynthesis?.getVoices().find(v=>/^th/i.test(v.lang));
-function speak(text,force){
- const sy=window.speechSynthesis,v=thVoice();if(!sy||!v||!voiceOn||mute||(sy.speaking&&!force))return;
- sy.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[\p{Extended_Pictographic}\uFE0F]/gu,''));u.voice=v;u.lang=v.lang;u.rate=1.3;u.pitch=1.25;sy.speak(u);
-}
 
 /* ---------- หัวข้อการแข่ง: [ข้อความ, กติกาที่เหมาะ] ---------- */
 const TOPICS={
@@ -472,7 +464,7 @@ function progress(r,t){
 function pop(r,text,col){if(!S.finale&&S.pops.length<3)S.pops.push({r,text,col,l:1})}
 function say(t,force,hold=2.3){
  if(!S||(!force&&S.time<S.sayT))return;S.sayT=S.time+hold;S.saidAt=S.time;
- const b=$('say');b.textContent=t;b.className=force?'hot':'';b.style.animation='none';void b.offsetWidth;b.style.animation='';speak(t,force);
+ const b=$('say');b.textContent=t;b.className=force?'hot':'';b.style.animation='none';void b.offsetWidth;b.style.animation='';
 }
 
 /* ---------- แข่ง ---------- */
@@ -486,7 +478,7 @@ function start(){
   if(i===3){S.running=true;honk();say('ออกตัวแล้วววว!',true)}},600+i*750)));
  cdTimers.push(setTimeout(()=>$('big').textContent='',3400));
 }
-function stop(){$('shot').hidden=true;$('menu').hidden=true;window.speechSynthesis?.cancel();cancelAnimationFrame(raf);cdTimers.forEach(clearTimeout);cdTimers=[];parts=[];beatAt=0;step=0;$('big').textContent='';$('say').textContent='';S=null}
+function stop(){$('shot').hidden=true;$('menu').hidden=true;cancelAnimationFrame(raf);cdTimers.forEach(clearTimeout);cdTimers=[];parts=[];beatAt=0;step=0;$('big').textContent='';$('say').textContent='';S=null}
 const cv=$('cv'),g=cv.getContext('2d'),cf=$('conf'),cx=cf.getContext('2d');
 let W=0,H=0,DPR=0,last=0;
 // เช็คขนาดจอทุกเฟรม รองรับการหมุนจอบนมือถือ (บางเครื่องส่ง resize ก่อนขนาดจะเปลี่ยนจริง)
@@ -622,20 +614,19 @@ function draw(t,dt){
  const ufo={};S.strikes.forEach(k=>{const d=S.time-k.t;if(k.kind==='🛸'&&k.hit&&!k.r.done&&d>=0&&d<1.2)ufo[k.r.i]=Math.sin(d/1.2*Math.PI)});
  const hot=S.finale?new Set(contenders(3)):null;
  vis.forEach((r,i)=>{
-  const y=y0+i*lane+lane*.5,x=sx(r.p),go=S.running&&!r.done,dim=hot&&!hot.has(r);
+  const y=y0+i*lane+lane*.5,x=sx(r.p),go=S.running&&!r.done,lit=hot&&hot.has(r);
   const hop=go&&r.mood>0?-Math.abs(Math.sin(t*14))*sz*.2:0,lift=(ufo[r.i]||0)*sz*.9;
-  g.globalAlpha=1;if(hot&&!dim){el(x,y+sz*.36,sz*(.62+Math.sin(t*10)*.05),sz*.17,'#fff59acc')}
-  g.globalAlpha=dim?.35:1;
-  if(go&&!dim)for(let k=1;k<=3;k++){const a=(t*3+k/3+i*.37)%1;g.globalAlpha=(1-a)*.7;el(x-sz*.45-a*sz*.9,y+sz*.3-a*sz*.2,sz*(.04+a*.07),sz*(.04+a*.07),sc.mark==='wind'?'#ffe9a0':'#fff')}
-  g.globalAlpha=dim?.35:1;
+  if(lit){el(x,y+sz*.36,sz*(.62+Math.sin(t*10)*.05),sz*.17,'#fff59acc')}
+  if(go)for(let k=1;k<=3;k++){const a=(t*3+k/3+i*.37)%1;g.globalAlpha=(1-a)*.7;el(x-sz*.45-a*sz*.9,y+sz*.3-a*sz*.2,sz*(.04+a*.07),sz*(.04+a*.07),sc.mark==='wind'?'#ffe9a0':'#fff')}
+  g.globalAlpha=1;
   if(go&&r.mood>0)for(let k=0;k<3;k++)box(x-sz*.9-wrap(t*260+k*37,70),y-sz*.2+k*sz*.18,sz*.4,3,'#fff');
   if(lift){g.fillStyle='#bfffa077';g.beginPath();g.moveTo(x-sz*.15,y-sz*1.3);g.lineTo(x+sz*.15,y-sz*1.3);g.lineTo(x+sz*.55,y+sz*.4);g.lineTo(x-sz*.55,y+sz*.4);g.fill();emo('🛸',x,y-sz*1.35,sz*.7)}
   g.save();g.translate(x,y+hop-lift);
   const spin=S.strikes.some(k=>k.r===r&&k.kind==='🌪️'&&k.hit&&S.time-k.t<.8);
   if(go&&spin)g.rotate(t*16);else if(go&&r.mood<0)g.rotate(Math.sin(t*22)*.4);else if(go&&r.mood>0)g.rotate(.12);
   drawRacer(g,r,0,0,sz*.9,S.running?r.phase:1,go||r.mood>0?r.mood:0);g.restore();
-  if(!dim&&(nv<=30||lane>16||hot)){
-   const fs=hot?Math.max(15,Math.min(lane*.36,21)):Math.max(10,Math.min(lane*.3,16));g.font=`600 ${fs}px Mali,sans-serif`;g.textBaseline='middle';
+  if(nv<=30||lane>16){
+   const fs=lit?Math.max(15,Math.min(lane*.36,21)):Math.max(10,Math.min(lane*.3,16));g.font=`600 ${fs}px Mali,sans-serif`;g.textBaseline='middle';
    const name=r.name.length>14?r.name.slice(0,13)+'…':r.name,label=name,w=g.measureText(label).width+14;
    let lx=x-sz*.62-w;if(lx<4)lx=x+sz*.62;
    g.fillStyle='#fff';g.strokeStyle=r.color;g.lineWidth=2;g.beginPath();g.roundRect?g.roundRect(lx,y-fs*.75,w,fs*1.5,fs*.75):g.rect(lx,y-fs*.75,w,fs*1.5);g.fill();g.stroke();
@@ -702,10 +693,10 @@ function result(){
  S.order.forEach((id,i)=>{const r=S.racers[id],li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');
   a.textContent=`${['🥇','🥈','🥉'][i]||i+1+'.'} ${r.name} (${ANIMALS[r.ani].n})`;b.textContent=r.T.toFixed(2)+' วิ';li.append(a,b);ol.append(li)});
  $('res').style.display='block';$('res').scrollTop=0;$('more').open=false;$('menu').hidden=true;$('say').textContent='';
- const card=$('rcard'),title=$('rtitle').textContent;card.classList.add('wait');window.speechSynthesis?.cancel();speak(title,true);
+ const card=$('rcard');card.classList.add('wait');
  // รัวกลอง
  if(!mute&&ac){for(let i=0;i<30;i++){hat(ac.currentTime+i*.06,.04+i*.004);note(150,.07,'sine',.05+i*.004,ac.currentTime+i*.06,60)}}
- cdTimers.push(setTimeout(()=>{card.classList.remove('wait');fanfare();burst();speak(chosen.name+' '+recap,true)},2000));
+ cdTimers.push(setTimeout(()=>{card.classList.remove('wait');fanfare();burst()},2000));
 }
 let shotBlob;
 function makeShot(){
@@ -736,9 +727,6 @@ $('drop').onclick=()=>{const ns=getNames();ns.splice(chosen.i,1);$('names').valu
 $('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'🔇 เสียงเอฟเฟกต์':'🔊 เสียงเอฟเฟกต์'};
 $('mus').onclick=()=>{musicOn=!musicOn;$('mus').style.opacity=musicOn?1:.4};
 $('next').onclick=()=>{const k=Object.keys(SONGS);songKey=k[(k.indexOf(songKey)+1)%k.length];step=0;say('🎶 เปลี่ยนเพลง: '+SONGS[songKey].n,true,1.5)};
-const paintVoice=()=>$('voice').style.opacity=voiceOn?1:.4;paintVoice();
-$('voice').onclick=()=>{voiceOn=!voiceOn;paintVoice();save();if(!voiceOn)window.speechSynthesis?.cancel();else if(!thVoice())say('เครื่องนี้ไม่มีเสียงพูดภาษาไทย อ่านคำพากย์บนจอแทนนะครับ',true)};
-window.speechSynthesis?.getVoices();
 $('full').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac)ac.resume()});
 render();
